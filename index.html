@@ -1,0 +1,696 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jojo's Lil Piranha</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;
+overflow:hidden;
+background:#050311;
+color:#d9faff;
+font-family:Arial,sans-serif
+}
+canvas{
+display:block;
+touch-action:none
+}
+h1{
+position:fixed;
+z-index:2;
+top:5%;
+width:100%;
+margin:0;
+text-align:center;
+font-size:clamp(24px,5vw,44px);
+letter-spacing:1px;
+text-shadow:0 0 12px #00baff,0 0 28px #823cff;
+pointer-events:none
+}
+#hint{
+position:fixed;
+bottom:5%;
+width:100%;
+text-align:center;
+color:#d8c7ff;
+letter-spacing:2px;
+pointer-events:none;
+z-index:2
+}
+</style>
+
+<script type="importmap">
+{
+"imports":{
+"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+}
+}
+</script>
+</head>
+
+<body>
+
+<h1>Jojo's Lil Piranha</h1>
+<div id="hint">Touch me ♡</div>
+
+<script type="module">
+
+import * as THREE from 'three';
+
+import {EffectComposer}
+from 'three/addons/postprocessing/EffectComposer.js';
+
+import {RenderPass}
+from 'three/addons/postprocessing/RenderPass.js';
+
+import {UnrealBloomPass}
+from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+import {OutputPass}
+from 'three/addons/postprocessing/OutputPass.js';
+
+// SCENE
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x050311);
+
+const camera=new THREE.PerspectiveCamera(
+40,innerWidth/innerHeight,.1,100
+);
+
+const renderer=new THREE.WebGLRenderer({
+antialias:true
+});
+
+renderer.setPixelRatio(
+Math.min(devicePixelRatio,1.6)
+);
+
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1;
+
+document.body.appendChild(renderer.domElement);
+
+// NEON BLOOM
+
+const composer=new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene,camera));
+
+const bloom=new UnrealBloomPass(
+new THREE.Vector2(innerWidth,innerHeight),
+.65,.38,1.0
+);
+
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+// LIGHTING
+
+scene.add(
+new THREE.HemisphereLight(
+0xbcdcff,0x30204a,1.5
+)
+);
+
+function light(color,intensity,x,y,z){
+const l=new THREE.DirectionalLight(color,intensity);
+l.position.set(x,y,z);
+scene.add(l);
+}
+
+light(0xffffff,2.3,3,6,5);
+light(0x9f58ff,2,-4,3,-4);
+light(0x44ffff,1.2,4,2,-2);
+
+// MATERIALS
+
+function mat(color,emissive=color,power=.08){
+return new THREE.MeshStandardMaterial({
+color,
+emissive,
+emissiveIntensity:power,
+roughness:.36,
+metalness:.08
+});
+}
+
+const tiffany=mat(0x0abab5);
+const mint=mat(0x7fffd4);
+const white=mat(0xeaf6ff,0xb7d9ff,.22);
+const inside=mat(0x160b32,0x210b45,.08);
+const potmat=mat(0x182749,0x19164d,.15);
+
+function glow(color,power=1.8){
+return new THREE.MeshBasicMaterial({
+color:new THREE.Color(color).multiplyScalar(power),
+toneMapped:false
+});
+}
+
+const cyanGlow=glow(0x47eaff,2.0);
+const violetGlow=glow(0xa15aff,2.1);
+const mintGlow=glow(0x75ffd1,1.65);
+
+function mesh(g,m,p,x=0,y=0,z=0){
+const o=new THREE.Mesh(g,m);
+o.position.set(x,y,z);
+p.add(o);
+return o;
+}
+
+function tube(points,r,m,p){
+return mesh(
+new THREE.TubeGeometry(
+new THREE.CatmullRomCurve3(points),
+48,r,10,false
+),m,p
+);
+}
+
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+
+// PLANT
+
+const plant=new THREE.Group();
+scene.add(plant);
+
+// POT
+
+mesh(
+new THREE.CylinderGeometry(.78,.59,.72,64),
+potmat,plant,0,.36,0
+);
+
+mesh(
+new THREE.CylinderGeometry(.72,.72,.05,64),
+mat(0x100e22),plant,0,.73,0
+);
+
+function ring(r,w,y,m,p=plant){
+const o=mesh(
+new THREE.TorusGeometry(r,w,16,80),
+m,p,0,y,0
+);
+o.rotation.x=Math.PI/2;
+return o;
+}
+
+ring(.77,.08,.76,tiffany);
+ring(.79,.018,.79,cyanGlow);
+ring(.60,.015,.07,violetGlow);
+
+// CURVED STEM
+
+tube([
+V(0,.73,0),
+V(-.12,1.35,0),
+V(-.15,2.05,0),
+V(.08,2.8,0)
+],.14,tiffany,plant);
+
+tube([
+V(.08,.78,.11),
+V(-.04,1.35,.12),
+V(-.07,2.05,.12),
+V(.15,2.72,.1)
+],.015,mintGlow,plant);
+
+// MINT LEAVES
+
+function leaf(side,y){
+
+const g=new THREE.Group();
+g.position.set(-.09,y,0);
+g.rotation.z=side*.13;
+plant.add(g);
+
+const pos=[],uv=[],idx=[];
+const N=32,M=12;
+
+for(let i=0;i<=N;i++){
+const t=i/N;
+
+for(let j=0;j<=M;j++){
+
+const s=j/M*2-1;
+
+const w=.32*Math.pow(
+Math.sin(Math.PI*t),.85
+);
+
+pos.push(
+side*1.16*t,
+.60*t+.13*Math.sin(Math.PI*t)+s*w,
+.16*Math.sin(Math.PI*t)*(1-s*s)
+);
+
+uv.push(t,j/M);
+
+if(i<N&&j<M){
+const a=i*(M+1)+j;
+const b=a+M+1;
+idx.push(a,b,a+1,b,b+1,a+1);
+}
+}
+}
+
+const geo=new THREE.BufferGeometry();
+
+geo.setAttribute(
+'position',
+new THREE.Float32BufferAttribute(pos,3)
+);
+
+geo.setAttribute(
+'uv',
+new THREE.Float32BufferAttribute(uv,2)
+);
+
+geo.setIndex(idx);
+geo.computeVertexNormals();
+
+const material=mint.clone();
+material.side=THREE.DoubleSide;
+
+mesh(geo,material,g);
+
+// GLOWING LEAF EDGES
+
+for(const s of [-1,1]){
+
+const points=[];
+
+for(let i=0;i<=32;i++){
+
+const t=i/32;
+
+points.push(V(
+side*1.16*t,
+.60*t+.13*Math.sin(Math.PI*t)
++s*.32*Math.pow(Math.sin(Math.PI*t),.85),
+0
+));
+}
+
+tube(points,.012,mintGlow,g);
+}
+
+tube([
+V(0,0,.01),
+V(side*.55,.42,.17),
+V(side*1.16,.60,.01)
+],.018,cyanGlow,g);
+
+return g;
+}
+
+const leaves=[
+leaf(-1,1.35),
+leaf(1,1.65)
+];
+
+// LARGE PIRANHA HEAD
+
+const head=new THREE.Group();
+
+head.position.set(.09,3.08,0);
+head.scale.setScalar(1.25);
+head.rotation.y=.52;
+head.rotation.z=-.12;
+
+plant.add(head);
+
+const R=.99,H=.64;
+
+const upper=new THREE.Group();
+const lower=new THREE.Group();
+
+head.add(upper,lower);
+
+upper.position.z=-H;
+lower.position.z=-H;
+
+const colA=new THREE.Color(0x175cff);
+const colB=new THREE.Color(0x963dff);
+
+// ANIMATED JAWS
+
+function jaw(top,pivot){
+
+const g=new THREE.Group();
+
+g.position.z=H;
+pivot.add(g);
+
+const geo=new THREE.SphereGeometry(
+R,64,40,
+0,Math.PI*2,
+top?0:Math.PI/2,
+Math.PI/2
+);
+
+const a=geo.attributes.position;
+const cols=[];
+
+// BLUE AND PURPLE GRADIENT
+
+for(let i=0;i<a.count;i++){
+
+const t=THREE.MathUtils.clamp(
+(a.getX(i)/R+1)*.5,0,1
+);
+
+const c=colA.clone().lerp(
+colB,top?t*.7:.35+t*.65
+);
+
+cols.push(c.r,c.g,c.b);
+}
+
+geo.setAttribute(
+'color',
+new THREE.Float32BufferAttribute(cols,3)
+);
+
+const shellmat=new THREE.MeshStandardMaterial({
+vertexColors:true,
+roughness:.28,
+metalness:.12,
+emissive:top?0x152cff:0x5c12da,
+emissiveIntensity:.09
+});
+
+mesh(geo,shellmat,g);
+
+// DARK MOUTH
+
+const disc=mesh(
+new THREE.CircleGeometry(R,64),
+inside,g
+);
+
+disc.rotation.x=
+top?Math.PI/2:-Math.PI/2;
+
+// LIPS
+
+const lip=mesh(
+new THREE.TorusGeometry(R,.083,20,96),
+white,g
+);
+
+lip.rotation.x=Math.PI/2;
+
+const rim=mesh(
+new THREE.TorusGeometry(
+R+.045,.017,12,96
+),
+top?cyanGlow:violetGlow,g
+);
+
+rim.rotation.x=Math.PI/2;
+
+// VISIBLE SHARP TEETH
+
+for(let i=0;i<9;i++){
+
+const angle=-1.22+2.44*i/8;
+
+const tooth=mesh(
+new THREE.ConeGeometry(.077,.23,24),
+white,g,
+Math.sin(angle)*.83,
+top?-.11:.11,
+Math.cos(angle)*.83
+);
+
+if(top)tooth.rotation.z=Math.PI;
+}
+
+// WHITE CIRCULAR SPOTS
+
+const spots=[
+[.88,-.72],
+[.88,.35],
+[.88,1.40],
+[.88,2.40],
+[.88,-2.1],
+[.38,.15],
+[.38,2.2],
+[.38,-1.8]
+];
+
+for(const [latitude,angle] of spots){
+
+const n=V(
+Math.cos(latitude)*Math.sin(angle),
+(top?1:-1)*Math.sin(latitude),
+Math.cos(latitude)*Math.cos(angle)
+);
+
+const spot=mesh(
+new THREE.SphereGeometry(.145,28,20),
+white,g
+);
+
+spot.position.copy(
+n.clone().multiplyScalar(R+.006)
+);
+
+spot.scale.set(1,1,.21);
+
+spot.quaternion.setFromUnitVectors(
+V(0,0,1),n
+);
+}
+
+// NEON EDGE HALO
+
+const edge=new THREE.ShaderMaterial({
+
+transparent:true,
+depthWrite:false,
+blending:THREE.AdditiveBlending,
+side:THREE.FrontSide,
+
+uniforms:{
+tint:{
+value:new THREE.Color(
+top?0x329dff:0xb75bff
+)
+}
+},
+
+vertexShader:`
+varying vec3 n;
+varying vec3 v;
+
+void main(){
+
+vec4 p=modelViewMatrix*
+vec4(position,1.);
+
+n=normalize(normalMatrix*normal);
+v=normalize(-p.xyz);
+
+gl_Position=projectionMatrix*p;
+}
+`,
+
+fragmentShader:`
+uniform vec3 tint;
+varying vec3 n;
+varying vec3 v;
+
+void main(){
+
+float f=pow(
+1.-max(dot(
+normalize(n),
+normalize(v)
+),0.),4.5
+);
+
+gl_FragColor=vec4(
+tint*2.5,f*.75
+);
+}
+`
+
+});
+
+mesh(geo,edge,g).scale.setScalar(1.008);
+
+}
+
+jaw(true,upper);
+jaw(false,lower);
+
+// MAGICAL STARS
+
+const cn=document.createElement('canvas');
+cn.width=cn.height=64;
+
+const ctx=cn.getContext('2d');
+
+const gradient=ctx.createRadialGradient(
+32,32,0,32,32,32
+);
+
+gradient.addColorStop(
+0,'rgba(255,255,255,1)'
+);
+
+gradient.addColorStop(
+.2,'rgba(255,255,255,.65)'
+);
+
+gradient.addColorStop(
+1,'rgba(255,255,255,0)'
+);
+
+ctx.fillStyle=gradient;
+ctx.fillRect(0,0,64,64);
+
+const tex=new THREE.CanvasTexture(cn);
+const p=[];
+
+for(let i=0;i<220;i++){
+
+p.push(
+(Math.random()-.5)*16,
+Math.random()*10-2,
+(Math.random()-.5)*10
+);
+}
+
+const pg=new THREE.BufferGeometry();
+
+pg.setAttribute(
+'position',
+new THREE.Float32BufferAttribute(p,3)
+);
+
+const stars=new THREE.Points(
+
+pg,
+
+new THREE.PointsMaterial({
+color:0x9db5ff,
+size:.09,
+map:tex,
+transparent:true,
+depthWrite:false,
+opacity:.75,
+blending:THREE.AdditiveBlending
+})
+
+);
+
+scene.add(stars);
+
+// CAMERA AND SCREEN SIZE
+
+function resize(){
+
+camera.aspect=innerWidth/innerHeight;
+
+const dist=9.7*Math.max(
+1,.78/camera.aspect
+);
+
+camera.position.set(0,2.85,dist);
+camera.lookAt(0,2.25,0);
+
+camera.updateProjectionMatrix();
+
+renderer.setSize(innerWidth,innerHeight);
+composer.setSize(innerWidth,innerHeight);
+
+}
+
+resize();
+
+addEventListener('resize',resize);
+
+// INTERACTION
+
+let pointer=0;
+let bite=-100;
+
+addEventListener('pointermove',e=>{
+
+pointer=(e.clientX/innerWidth-.5)*2;
+
+});
+
+addEventListener('pointerdown',()=>{
+
+bite=performance.now()/1000;
+
+document.getElementById('hint')
+.textContent='Made especially for Jojo ♡';
+
+});
+
+// ANIMATION
+
+function animate(ms){
+
+requestAnimationFrame(animate);
+
+const t=ms/1000;
+const dt=t-bite;
+
+let open=.43+.09*Math.sin(t*2);
+
+if(dt>=0&&dt<1.25){
+
+open=.12+.51*Math.abs(
+Math.sin(dt*8)
+);
+
+}
+
+// OPEN AND CLOSE MOUTH
+
+upper.rotation.x=-open;
+lower.rotation.x=open*.72;
+
+// HEAD ANGLE AND MOVEMENT
+
+head.rotation.y+=(
+.52+pointer*.20-head.rotation.y
+)*.055;
+
+head.rotation.z=
+-.12+.035*Math.sin(t*1.5);
+
+head.position.y=
+3.08+.035*Math.sin(t*2);
+
+// LEAF MOVEMENT
+
+leaves[0].rotation.x=
+.06*Math.sin(t*1.8);
+
+leaves[1].rotation.x=
+.06*Math.sin(t*1.8+1);
+
+stars.rotation.y=t*.025;
+
+composer.render();
+
+}
+
+requestAnimationFrame(animate);
+
+</script>
+</body>
+</html>
+
